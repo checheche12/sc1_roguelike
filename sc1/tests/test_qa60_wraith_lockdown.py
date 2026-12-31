@@ -11,7 +11,7 @@ class QA60WraithLockdown(unittest.TestCase):
    self.assertEqual(row['effect'][key],value);self.assertEqual(spec[key],value)
   self.assertIn('+100%',row['description']);self.assertIn('200%',row['description']);self.assertIn('3기',row['description'])
   self.assertEqual(row['target_units'],[8,21]);self.assertEqual(row['id'],legendary_expansion.identity(186))
-  self.assertTrue(by[63]['effect']['prefer_unlocked_unclaimed_targets']);self.assertIn('우선',by[63]['description'])
+  self.assertTrue(by[63]['effect']['prefer_unlocked_unclaimed_targets']);self.assertIn('봉쇄·탄착 예정인 적은 후순위',by[63]['description'])
   root=Path(__file__).resolve().parents[2]
   self.assertEqual((root/'sc1/native_campaign/plugin/include/frozen_catalog.generated.h').read_text(encoding='utf8'),generate_native_catalog.render(c))
  def test_existing_catalog_upgrade_preserves_issued_offers_and_identity(self):

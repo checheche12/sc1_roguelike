@@ -150,12 +150,12 @@ def verify_mineral_layout(source_chk, output_chk, mission, row):
     baseline = CHK(output_chk.save())
     # Match the builder's original spatial constraints for the removed ending.
     if mission['mission_id']==407:baseline.setsection('TRIG',source_chk.getsection('TRIG'))
-    ladder_resource_banks.undo(baseline,row['ladder_resource_banks'])
-    if row.get('base_defenses'):base_defenses.undo(baseline,row['base_defenses'])
-    if row.get('settlement_terrain'):
-        settlement_terrain.verify(source_chk,output_chk,mission,row['settlement_terrain'])
-        for tag in settlement_terrain.TAGS:baseline.setsection(tag,source_chk.getsection(tag))
     try:
+        ladder_resource_banks.undo(baseline,row['ladder_resource_banks'])
+        if row.get('base_defenses'):base_defenses.undo(baseline,row['base_defenses'])
+        if row.get('settlement_terrain'):
+            settlement_terrain.verify(source_chk,output_chk,mission,row['settlement_terrain'])
+            for tag in settlement_terrain.TAGS:baseline.setsection(tag,source_chk.getsection(tag))
         courtyard_resource_layout.undo(baseline,row['courtyard_resource_layout'])
         mission_balance.undo(baseline, report)
         corner_resource_layout.undo(baseline,row['corner_resource_layout'])
@@ -280,6 +280,21 @@ def validate_maps(receipt_path):
         _, original = legacy.checked_file(row["source"], row["source_sha256"])
         _, output = legacy.checked_file(row["output"], row["sha256"])
         source_chk, output_chk = CHK(original), CHK(output)
+        # Never seal a reinforcement sourced from a scripted ally, even
+        # if the receipt and the generated wave header agree with each other.
+        protected = map_builder.reinforcement_friendly(source_chk, mission['owner'])
+        difficulty = row['difficulty']
+        owners = set(difficulty['hostile_owners'])
+        origins = {origin['owner'] for origin in difficulty['wave_origins']}
+        if not origins or not origins <= owners or owners & protected:
+            raise ValueError("Invalid or allied reinforcement owner in " + asset)
+        placed = map_builder.units(output_chk)[len(map_builder.units(source_chk)):]
+        for unit in placed:
+            _, _, kind, owner = map_builder.unit_info(unit)
+            if (owner == 11 and kind == 188) or (mission['mission_id'] == 201 and owner == mission['owner'] and kind == 41):
+                continue
+            if owner not in owners:
+                raise ValueError("Unexpected reinforcement owner in " + asset)
         unit_spawn_placement.verify(output_chk,mission,row['ladder_resource_banks'])
         if source_chk.getsection("VER ") != output_chk.getsection("VER "):
             raise ValueError("Scenario format version changed")

@@ -1,7 +1,7 @@
 """Evidence-parser rejection tests; no StarCraft execution or measurement."""
 from copy import deepcopy
 import unittest
-from analysis.resource_mining_20261015.engine_fixture.summarize_results import evaluate
+from sc1.diagnostics.mining_evidence import evaluate
 
 class MiningEvidenceTests(unittest.TestCase):
     def setUp(self):
@@ -25,6 +25,14 @@ class MiningEvidenceTests(unittest.TestCase):
     def test_duplicate_lane_or_combined_runs_are_rejected(self):
         for extra in (self.events[1],self.events[0],self.events[-1]):
             self.assertFalse(evaluate(self.events+[extra],self.fixture)['passed'])
+
+    def test_mismatched_lane_and_missing_or_non_numeric_deposit_are_rejected(self):
+        for changes in (dict(race='zerg'), dict(mission=102), dict(mineral_deposit=0),
+                        dict(returned_patches=-1), dict(mineral_deposit=True), dict(lane=6)):
+            events=deepcopy(self.events)
+            events[7].update(changes)
+            self.assertFalse(evaluate(events,self.fixture)['passed'])
+        self.assertFalse(evaluate(self.events[:2]+[self.events[1]]+self.events[2:],self.fixture)['passed'])
 
     def test_missing_lane_and_after_harvest_failure_are_rejected(self):
         self.assertFalse(evaluate(self.events[:-2]+self.events[-1:],self.fixture)['passed'])

@@ -83,7 +83,8 @@ def decorate(catalog):
  for race,name,units in [(r,n,u) for r,fs in UNIT_FAMILIES.items() for n,u in fs]:
   for item in catalog['talents']:
    if item.get('rework_revision')==5 and item.get('race')==race and set(item.get('target_units',()))<=set(units) and item.get('target_units') and not item['effect'].get('retired'):
-    item['bundle_family']={73:72,85:81}.get(min(units),min(units));item['effect']['qa_revision']=REVISION
+    item['bundle_family']={73:72,85:81}.get(min(units),min(units))
+    item['effect']['qa_revision']=max(REVISION,item['effect'].get('qa_revision',0))
  # Ammunition production is a unit enhancement. Both parent families are
  # covered, so neither Carrier nor Reaver rewards can be its partner.
  ammo=by_ord[117]
@@ -93,7 +94,8 @@ def decorate(catalog):
  # combat family, even when target coverage lists both native unit types.
  for ordinal,family in COMBAT_BUNDLE_FAMILIES.items():
   by_ord[ordinal]['bundle_family']=family
-  by_ord[ordinal]['effect']['qa_revision']=2026102373
+  effect=by_ord[ordinal]['effect']
+  effect['qa_revision']=max(2026102373,effect.get('qa_revision',0))
  # This shared combat card covers six melee families. Pair it with a
  # different family from the current campaign, keeping its original buff.
  by_ord[150].update(bundle_family=10,bundle_families=[10,37,39,40,61,65])
@@ -109,9 +111,15 @@ def decorate(catalog):
   item.update(pre_balance_description=item['description'],pre_balance_effect=copy.deepcopy(effect))
   if s['kind']=='shadow':
    item['source_description']=SHADOW_FURY_ORIGINAL_DESCRIPTION
+   item['pre_balance_description']=SHADOW_FURY_ORIGINAL_DESCRIPTION
+   item['pre_balance_effect']['unit_growth']['description']=SHADOW_FURY_ORIGINAL_DESCRIPTION
    item['effect'].update(qa_revision=2026102386,shadow_requires_first_hit=False,shadow_requires_attack_order=True,shadow_commands_ignored_while_casting=True,shadow_trigger_radius_pixels=192,shadow_chain_radius_pixels=160,shadow_damage_percent=200,shadow_repeat_last_only_without_alternative=True,shadow_moves_to_opposite_side=True,shadow_can_target_buildings=True,shadow_target_layer='ground',shadow_returns_to_cast_origin=True)
   if repeat:item['max_rank']=s.get('max_rank',4)
   if s['kind']=='tower':
+   catalog['tower_defense_revision']=2026102261
+   catalog['tower_weapon_upgrades']=dict(terran_vehicle=dict(unit=124,upgrade=8),
+      zerg_missile=dict(unit=144,upgrade=11),protoss_ground=dict(unit=162,upgrade=13),
+      damage_per_level=2,requires_talent=False)
    item.update(bundle_family=124,bundle_families=[124,144,162],candidate_weight_percent=400)
    item['effect'].update(qa_revision=2026102376,health_percent_per_rank=100,shield_percent_per_rank=100,air_damage_percent_per_rank=50,additional_air_targets_per_rank=1)
   if s['kind']=='phase_echo':

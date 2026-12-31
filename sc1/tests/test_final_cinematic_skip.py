@@ -88,12 +88,12 @@ class FinalCinematicSkipTests(unittest.TestCase):
     def test_all_other_missions_are_untouched_by_objective_correction(self):
         count=0
         for spec in b.roster_specs():
-            if spec['mission_id'] in (206,407):continue
+            if spec['mission_id'] in (206,407,504,601):continue
             path=b.SOURCE_ROOT/'locales/koKR/Assets'/spec['asset_path']
             raw=path.read_bytes();chk=b.CHK(raw);row=b.metadata(spec,chk,path)
             self.assertIsNone(campaign_objectives.apply(chk,row))
             self.assertEqual(chk.save(),raw);count+=1
-        self.assertEqual(count,61)
+        self.assertEqual(count,59)
 
 
 if __name__=='__main__':unittest.main()

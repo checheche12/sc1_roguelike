@@ -1,6 +1,6 @@
 """Audit actual campaign outputs against the gas-behind-minerals regression."""
 import json,struct,unittest
-from pathlib import Path
+from sc1.tests.map_stages import layout_at
 from sc1.native_campaign import build_all_campaigns as maps,courtyard_resource_layout as joint
 
 class ResourceCourtTests(unittest.TestCase):
@@ -9,7 +9,7 @@ class ResourceCourtTests(unittest.TestCase):
  def test_entire_roster_has_three_sides_and_unblocked_gas(self):
   self.assertEqual(len(self.rows),63);courts=0
   for row in self.rows:
-   chk=maps.CHK(Path(row['output']).read_bytes());info=list(map(joint.rules.geometry._info,joint.rules.geometry._records(chk)))
+   chk=layout_at(row,'courtyard');info=list(map(joint.rules.geometry._info,joint.rules.geometry._records(chk)))
    walk,_=joint.rules.geometry.load_terrain(chk);worker=joint.rules._worker_terrain(walk);boxes,_=joint.rules.geometry.load_unit_geometry()
    buildable=joint.rules.mining.load_buildable_grid(chk)
    for bank in row['courtyard_resource_layout']['bases']:
@@ -27,7 +27,7 @@ class ResourceCourtTests(unittest.TestCase):
  def test_only_resource_xy_changes_and_exact_undo(self):
   boxes,_=joint.rules.geometry.load_unit_geometry()
   for row in self.rows:
-   final=maps.CHK(Path(row['output']).read_bytes());raw=final.save();before=maps.CHK(raw);joint.undo(before,row['courtyard_resource_layout'])
+   final=layout_at(row,'courtyard');raw=final.save();before=maps.CHK(raw);joint.undo(before,row['courtyard_resource_layout'])
    self.assertEqual(before.order,final.order)
    for tag,value in before.sections.items():
     if tag!=b'UNIT':self.assertEqual(value,final.sections[tag])
@@ -41,7 +41,7 @@ class ResourceCourtTests(unittest.TestCase):
     if point[2] in joint.rules.HEADQUARTERS and joint.rules._resource_clear(point[:2],old_info):
      self.assertTrue(joint.rules._resource_clear(point[:2],new_info))
  def test_reported_402_regression_and_promised_amounts(self):
-  row=next(r for r in self.rows if r['mission_id']==402);final=maps.CHK(Path(row['output']).read_bytes());old=maps.CHK(final.save());joint.undo(old,row['courtyard_resource_layout'])
+  row=next(r for r in self.rows if r['mission_id']==402);final=layout_at(row,'courtyard');old=maps.CHK(final.save());joint.undo(old,row['courtyard_resource_layout'])
   before=list(map(joint.rules.geometry._info,joint.rules.geometry._records(old)));after=list(map(joint.rules.geometry._info,joint.rules.geometry._records(final)))
   main=next(b for b in row['courtyard_resource_layout']['bases'] if 20 in b['gas_indices'])
   walk,_=joint.rules.geometry.load_terrain(final);worker=joint.rules._worker_terrain(walk);boxes,_=joint.rules.geometry.load_unit_geometry()
@@ -51,11 +51,11 @@ class ResourceCourtTests(unittest.TestCase):
   self.assertEqual(sum(struct.unpack_from('<I',raw,i*36+20)[0] for i in (7,8,9,10,11,12,13,14,15,16,19)),55000)
   self.assertEqual(sum(p[2:]==(61,1) for p in after),4)
  def test_tampering_cannot_be_undone_with_valid_receipt(self):
-  row=next(r for r in self.rows if r['mission_id']==402);chk=maps.CHK(Path(row['output']).read_bytes());raw=bytearray(chk.getsection('UNIT'))
+  row=next(r for r in self.rows if r['mission_id']==402);chk=layout_at(row,'courtyard');raw=bytearray(chk.getsection('UNIT'))
   struct.pack_into('<I',raw,20*36+20,6999);chk.setsection('UNIT',raw)
   with self.assertRaises(AssertionError):joint.undo(chk,row['courtyard_resource_layout'])
  def test_original_event_mineral_is_kept_at_exact_position(self):
-  row=next(r for r in self.rows if r['mission_id']==608);final=maps.CHK(Path(row['output']).read_bytes());old=maps.CHK(final.save());joint.undo(old,row['courtyard_resource_layout'])
+  row=next(r for r in self.rows if r['mission_id']==608);final=layout_at(row,'courtyard');old=maps.CHK(final.save());joint.undo(old,row['courtyard_resource_layout'])
   self.assertEqual(joint.rules.geometry._records(final)[19],joint.rules.geometry._records(old)[19])
  def test_worker_can_harvest_another_edge_but_not_an_isolated_patch(self):
   boxes,_=joint.rules.geometry.load_unit_geometry();worker=joint.rules._worker_terrain([bytearray([1]*128) for _ in range(128)])

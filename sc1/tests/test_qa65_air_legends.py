@@ -4,11 +4,12 @@ from sc1.campaign import rework_growth,air_legend_balance,legendary_expansion
 from sc1.campaign.runtime_catalog import load_catalog
 
 class AirLegendBalance(unittest.TestCase):
- def test_mutal_linear_six_bounces_and_guardian_preserves_splash(self):
+ def test_mutal_three_strong_hits_four_tail_hits_and_guardian_splash(self):
   c=load_catalog(expected_version=2);m=c['talents'][343];g=c['talents'][429]
   self.assertEqual(m['effect']['projectile_damage_percent'],200)
   self.assertEqual(m['effect']['legendary_bounces'],6)
-  self.assertEqual(m['effect']['bounce_damage_numerators'],[7,6,5,4,3,2,1]);self.assertEqual(m['effect']['bounce_damage_denominator'],7)
+  self.assertEqual(m['effect']['bounce_damage_numerators'],[3,3,3,1,1,1,1]);self.assertEqual(m['effect']['bounce_damage_denominator'],7)
+  self.assertEqual(m['effect']['extra_bounce_damage_numerators'],[1,1,1])
   self.assertNotIn(105,c['single_target_legend_ordinals'])
   self.assertEqual((g['effect']['bonus'],g['effect']['percent'],g['effect']['count'],g['effect']['radius']),(150,100,6,96))
   with tempfile.TemporaryDirectory() as folder:

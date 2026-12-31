@@ -30,8 +30,22 @@ class Qa13BalanceTests(unittest.TestCase):
         self.assertIn('50씩',box['pre_balance_description'])
         self.assertEqual(box['effect']['benefit_power_quarters'],4)
         self.assertFalse(catalog['economy_talents_scaled'])
+        # Later economy and synergy revisions changed these cards independently
+        # of the supply box. Verify their live contracts as well as older text.
+        updates={
+            2: ('일꾼 2기',dict(resource_amount_multiplier=3,simultaneous_mineral_workers=2)),
+            4: ('보급량 +8',dict(fast_supply_inherits_building_time_discount=True)),
+            7: ('일꾼 4기',dict(base_build_time_reduction_percent=50,expansion_workers=4,expansion_grant_limit=3)),
+            23: ('삭제된 재능',dict(retired=True,runtime_disabled=True,offer_retired=True)),
+            25: ('25%',dict(continuous_production_research_speed_percent=25)),
+        }
         for item in catalog['talents']:
             if item.get('category')=='economy' and item.get('effect_ordinal')!=5:
                 ordinal=item.get('effect_ordinal')
+                if ordinal in updates and item.get('rework_revision')==5:
+                    label,fields=updates[ordinal]
+                    self.assertIn(label,item['description'])
+                    for field,value in fields.items():self.assertEqual(item['effect'][field],value)
+                    continue
                 description=talent_balance.DESCRIPTIONS[ordinal] if ordinal in (153,157,160) else item['pre_balance_description']
                 self.assertEqual(item['description'],effect_copy.with_subject(item,description))

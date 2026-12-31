@@ -6,12 +6,15 @@ from sc1.native_campaign import build_all_campaigns as maps,mission_balance as b
 from sc1.native_campaign import package_all_campaigns as package,mining_layout_audit as mining
 from sc1.campaign.missions import load_missions
 
+from sc1.tests.map_stages import layout_at
+
 def balance_map(row):
- chk=maps.CHK(Path(row['output']).read_bytes())
- if 'courtyard_resource_layout' in row:
-  from sc1.native_campaign import courtyard_resource_layout
-  courtyard_resource_layout.undo(chk,row['courtyard_resource_layout'])
- return chk
+ return layout_at(row,'balance')
+
+def placement_difficulty(row):
+ d=copy.deepcopy(row['difficulty'])
+ if 'resource_wave_origins' in d:d['wave_origins']=d['resource_wave_origins']
+ return d
 
 class MissionBalanceTests(unittest.TestCase):
  @classmethod
@@ -47,7 +50,7 @@ class MissionBalanceTests(unittest.TestCase):
      if i==j or unit==214:continue
      self.assertFalse(balance.geometry._overlap(rect,balance.geometry._rect(xx,yy,unit,boxes)),(row['mission_id'],i,j))
     if row['mission_id']!=201:
-     for origin in row['difficulty']['wave_origins']:
+     for origin in placement_difficulty(row)['wave_origins']:
       self.assertTrue(all(math.dist((x,y),cell)>=48 for cell in origin['cells']))
  def test_zerg01_ten_drones_and_all_eleven_mineral_fronts(self):
   row=next(r for r in self.rows if r['mission_id']==201);chk=balance_map(row)
@@ -62,7 +65,7 @@ class MissionBalanceTests(unittest.TestCase):
  def test_new_pass_replays_exactly_after_undo(self):
   for row in self.rows:
    raw=balance_map(row).save();chk=maps.CHK(raw);balance.undo(chk,row['mission_balance'])
-   report=balance.apply(chk,self.missions[row['mission_id']],row['difficulty'])
+   report=balance.apply(chk,self.missions[row['mission_id']],placement_difficulty(row))
    self.assertEqual(report,row['mission_balance']);self.assertEqual(chk.save(),raw)
  def test_terran03_only_starting_geyser_reserve_changes(self):
   row=next(r for r in self.rows if r['mission_id']==103);chk=balance_map(row)

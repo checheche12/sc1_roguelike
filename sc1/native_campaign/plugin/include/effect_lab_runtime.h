@@ -44,7 +44,12 @@ inline void make_case(U32 kind){
 }
 inline void heal(bool hurt){living_units([&](bw::Unit* u){if(u->player!=0&&u->player!=6)return;
  const auto hp=effective_max_hp(u);if(!hp)return;if(g.set_hp)g.set_hp(u,int(hurt&&u->player==0?hp/2:hp));
- u->shields=int(effective_max_shields(u)*256/(hurt&&u->player==0?2:1));if(!hurt)u->energy=65535;
+ u->shields=int(effective_max_shields(u)*256/(hurt&&u->player==0?2:1));
+ if(!hurt){
+  if(rework_combat_v5::own(u)&&rework_combat_v5::maximum_energy_bonus(u)){
+   if(auto s=rework_combat_v5::state(u))rework_combat_v5::add_energy(u,*s,UINT32_MAX);
+  }else u->energy=std::uint16_t(rework_combat_v5::native_energy_limit);
+ }
  });}
 inline void wave(){
  // Use the production curse roster construction with the selected curse slots.

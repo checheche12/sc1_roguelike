@@ -120,7 +120,9 @@ class CurseDiversityTests(unittest.TestCase):
         initial = self.load()
         old_ids = {x["id"] for x in load_catalog(HERE / "runtime_talents.json")["talents"]}
         from sc1.campaign.talent_pool import APPENDED
-        allowed_ids = old_ids | APPENDED.keys()
+        from sc1.campaign.talent_ranks import additions
+        allowed_ids = old_ids | APPENDED.keys() | {item['id'] for item in additions()}
+        self.assertEqual(len(allowed_ids),151)
         self.store = open_campaign_store(self.path)
         self.assertEqual(self.load()["offer"], initial["offer"])
         state = self.choose(initial)

@@ -453,21 +453,21 @@ class NativeWaveRuntimeTests(unittest.TestCase):
         source = builder.ROOT / 'plugin/wave_runtime.cpp'
         include = builder.ROOT / 'plugin'
         compiler = shutil.which('clang++') or shutil.which('g++')
+        environment = None
         if compiler:
             command = [compiler, '-std=c++17', '-Wall', '-Wextra', '-Werror', '-I', str(include),
                        str(source), str(harness), '-o', str(cls.executable)]
         else:
-            setup = Path('C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Auxiliary/Build/vcvars64.bat')
-            if not setup.is_file():
-                raise unittest.SkipTest('No portable C++17 compiler is available')
-            batch = folder / 'compile.cmd'
-            batch.write_text('@echo off\ncall "' + str(setup) + '" >nul\n'
-                             + 'if errorlevel 1 exit /b %errorlevel%\n'
-                             + 'cl /nologo /std:c++17 /EHsc /W4 /WX /utf-8 /Od "'
-                             + '/I' + str(include) + '" "' + str(source) + '" "' + str(harness)
-                             + '" "/Fe:' + str(cls.executable) + '" /Fo:.\\\n', encoding='utf-8')
-            command = ['cmd', '/d', '/c', str(batch)]
-        result = subprocess.run(command, cwd=folder, capture_output=True, text=True, errors='replace', timeout=60,
+            # Pass Unicode paths directly. A UTF-8 batch file is interpreted
+            # using the active console code page and can corrupt Korean paths.
+            from sc1.build_environment import msvc_environment
+            try:
+                compiler, environment = msvc_environment(builder.ROOT.parents[1])
+            except (FileNotFoundError, RuntimeError) as exc:
+                raise unittest.SkipTest('No portable C++17 compiler is available') from exc
+            command = [str(compiler), '/nologo', '/std:c++17', '/EHsc', '/W4', '/WX', '/utf-8', '/Od',
+                       '/I' + str(include), str(source), str(harness), '/Fe:' + str(cls.executable)]
+        result = subprocess.run(command, cwd=folder, env=environment, capture_output=True, text=True, errors='replace', timeout=60,
                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if result.returncode:
             raise AssertionError('Portable wave test compilation failed:\n' + result.stdout + result.stderr)

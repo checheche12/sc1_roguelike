@@ -4,6 +4,7 @@ from pathlib import Path
 from sc1.native_campaign import build_all_campaigns as maps,corner_resource_layout as corner
 from sc1.native_campaign import mission_balance,scripted_openings
 from sc1.campaign.missions import load_missions
+from sc1.tests.map_stages import layout_at
 
 class OpeningResourceTests(unittest.TestCase):
  @classmethod
@@ -14,13 +15,8 @@ class OpeningResourceTests(unittest.TestCase):
   self.assertEqual({r['mission_id'] for r in self.rows},set(self.missions))
   self.assertEqual(len(self.rows),63)
   for row in self.rows:
-   output=maps.CHK(Path(row['output']).read_bytes());original=maps.CHK(Path(row['source']).read_bytes())
-   baseline=maps.CHK(output.save())
-   if 'courtyard_resource_layout' in row:
-    from sc1.native_campaign import courtyard_resource_layout
-    courtyard_resource_layout.undo(baseline,row['courtyard_resource_layout'])
-   mission_balance.undo(baseline,row['mission_balance'])
-   corner.undo(baseline,row['corner_resource_layout'])
+   original=maps.CHK(Path(row['source']).read_bytes())
+   baseline=layout_at(row,'resources')
    maps.assert_original_units_preserved(original.getsection('UNIT'),baseline.getsection('UNIT'),mineral_bonus=500)
    # Final pass has an exact, separately reversible record for each amount edit.
    self.assertEqual(row['corner_resource_layout']['mission'],row['mission_id'])
@@ -69,11 +65,7 @@ class OpeningResourceTests(unittest.TestCase):
   self.assertGreater(changed,250)
  def test_amount_and_coordinate_tampering_is_rejected(self):
   row=next(r for r in self.rows if r['mission_id']==402)
-  output=maps.CHK(Path(row['output']).read_bytes())
-  if 'courtyard_resource_layout' in row:
-   from sc1.native_campaign import courtyard_resource_layout
-   courtyard_resource_layout.undo(output,row['courtyard_resource_layout'])
-  mission_balance.undo(output,row['mission_balance'])
+  output=layout_at(row,'corners')
   raw=bytearray(output.getsection('UNIT'));struct.pack_into('<I',raw,20*36+20,7001);output.setsection('UNIT',raw)
   with self.assertRaises(AssertionError):corner.undo(output,row['corner_resource_layout'])
 

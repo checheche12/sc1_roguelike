@@ -137,10 +137,13 @@ def decorate(catalog):
     catalog['talent_power_quarters']=POWER_QUARTERS.copy()
     catalog['economy_talents_scaled']=False
     for item in catalog['talents']:
-        if item.get('rework_revision')==5 and item.get('effect_ordinal')==113 and item.get('balance_revision')==9:
+        # Re-running a historical balance step on a finished catalog must not
+        # replace more recent revisions or their in-game descriptions.
+        revision=item.get('effect',{}).get('qa_revision',0)
+        if item.get('rework_revision')==5 and item.get('effect_ordinal')==113 and item.get('balance_revision')==9 and revision<=2026102378:
             item['description']='프로토스 병력·영웅: 보호막 방어력 +3.'
             item['effect'].update(shield_armor_bonus=3,qa_revision=2026102378)
-        if item.get('rework_revision')==5 and item.get('effect_ordinal')==46:
+        if item.get('rework_revision')==5 and item.get('effect_ordinal')==46 and item.get('balance_revision')==9 and revision<=2026102268:
             item['description']=DESCRIPTIONS[46]
             item['effect'].update(nuclear_warning_frames=36,nuclear_build_time_frames=720,nuclear_supply_required=2,qa_revision=2026102268)
         if item.get('rework_revision')==5 and item.get('effect_ordinal')==47:item['rarity']='uncommon'
@@ -193,6 +196,9 @@ def decorate(catalog):
             if ordinal==113:
                 item['description']='프로토스 병력·영웅: 보호막 방어력 +3.'
                 item['effect'].update(shield_armor_bonus=3,qa_revision=2026102378)
+            if ordinal==46:
+                item['description']=DESCRIPTIONS[46]
+                item['effect'].update(nuclear_warning_frames=36,nuclear_build_time_frames=720,nuclear_supply_required=2,qa_revision=2026102268)
         else:
             # Old set-valued cards depend on the map's original DAT values.
             # Keep that reference explicit rather than inventing a fixed total.

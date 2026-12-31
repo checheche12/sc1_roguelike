@@ -17,14 +17,17 @@ class GuardianManualTests(unittest.TestCase):
     def test_manual_refresh_preserves_old_candidate_and_both_guardian_variants(self):
         current = load_catalog(expected_version=2)
         manual = current['talents'][238 + 72]
-        self.assertEqual(manual['effect']['mutalisk_guardian_attack_per_rank'], 6)
+        self.assertEqual(manual['effect']['mutalisk_attack_per_rank'], 5)
+        self.assertEqual(manual['effect']['guardian_attack_per_rank'], 6)
+        self.assertEqual(manual['effect']['scourge_attack_per_rank'], 30)
         self.assertEqual(manual['effect']['other_air_attack_per_rank'], 3)
         self.assertTrue({43, 44, 55, 56} <= set(manual['target_units']))
         prior = copy.deepcopy(current)
         old = prior['talents'][238 + 72]
         old['description'] = 'Previous Guardian +3 description'
         old['effect']['qa_revision'] = 2026101610
-        old['effect'].pop('mutalisk_guardian_attack_per_rank')
+        for field in ('mutalisk_attack_per_rank','guardian_attack_per_rank','scourge_attack_per_rank'):
+            old['effect'].pop(field)
         old['effect'].pop('other_air_attack_per_rank')
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'catalog.json'

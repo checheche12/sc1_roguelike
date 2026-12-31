@@ -34,7 +34,9 @@ class TowerDefense(unittest.TestCase):
         self.assertEqual(x['wire_storage'],dict(word=16,shift=28,width=2))
         for name,value in dict(health_percent_per_rank=100,shield_percent_per_rank=100,air_damage_percent_per_rank=50,additional_air_targets_per_rank=1).items():
             self.assertEqual(x['effect'][name],value)
-        self.assertEqual(specifications()[-2]['storage'],dict(word=16,shift=27,width=1))
+        storage={s['index']:s['storage'] for s in specifications()}
+        self.assertEqual(storage[559],dict(word=16,shift=27,width=1))
+        self.assertEqual(storage[561],dict(word=16,shift=30,width=1))
 
     def test_acquire_twice_then_exclude_without_mutating_owned_or_ranks(self):
         x=self.tower;owned=[]
@@ -75,8 +77,11 @@ class TowerDefense(unittest.TestCase):
         self.assertEqual(policy.rarity_weights(),dict(common=40,uncommon=29,rare=25,epic=5,legendary=1))
 
     def test_upgrade_adds_card_to_old_pinned_catalog_without_rewriting_old_rows(self):
-        old=copy.deepcopy(self.catalog);old['talents'].pop()
+        old=copy.deepcopy(self.catalog)
+        # The following unit-growth card is generated separately from the
+        # original mechanism receipt. Only the tower has a receipt entry.
         old['native_coverage']['items'].pop(self.tower['id'])
+        del old['talents'][560:]
         with sqlite3.connect(':memory:') as conn:
             conn.execute('CREATE TABLE growth_rework_catalog (id INTEGER PRIMARY KEY,catalog_json TEXT NOT NULL)')
             conn.execute('INSERT INTO growth_rework_catalog VALUES(1,?)',(json.dumps(old),))
@@ -84,6 +89,7 @@ class TowerDefense(unittest.TestCase):
             current=json.loads(conn.execute('SELECT catalog_json FROM growth_rework_catalog').fetchone()[0])
             self.assertEqual(current['talents'][:560],old['talents'])
             self.assertEqual(current['talents'][560],self.tower)
+            self.assertEqual(current['talents'][561:],self.catalog['talents'][561:])
             self.assertEqual(current['curses'],old['curses'])
 
     def test_vulture_normal_type_and_reaver_free_cost_upgrade_pinned_metadata(self):

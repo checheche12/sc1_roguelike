@@ -17,7 +17,9 @@ class LegendaryBases(unittest.TestCase):
         for ordinal, bonus in BASE_BONUSES.items():
             item = self.by[ordinal]
             self.assertEqual(item['effect']['base_bonus_percent'], bonus)
-            label={54:'정지 시 2배',141:'150% 증가'}.get(ordinal,f'+{bonus}%')
+            if ordinal==60:
+                self.assertTrue(item['effect']['retired'] and item['effect']['runtime_disabled'])
+            label={54:'정지 시 2배',60:'삭제된 재능',105:'200%',141:'150% 증가'}.get(ordinal,f'+{bonus}%')
             self.assertIn(label, item['description'])
         self.assertEqual(self.by[194]['effect']['focus_proc_percent'], 200)
         self.assertEqual(self.by[194]['effect']['focus_limit'], 50)
@@ -45,7 +47,8 @@ class LegendaryBases(unittest.TestCase):
         for key, value in SCALARS.items():
             self.assertIn(f'{key}={value}u;', header)
         self.assertEqual(self.catalog['legend_base_balance_revision'], REVISION)
-        self.assertEqual(len(self.catalog['talents']), 561)
+        self.assertEqual(len(self.catalog['talents']), 562)
+        self.assertEqual(self.catalog['talents'][561]['name'], '위상 잔향')
         self.assertEqual(len(self.catalog['curses']), 50)
 
 

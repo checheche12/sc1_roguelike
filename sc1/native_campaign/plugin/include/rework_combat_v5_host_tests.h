@@ -283,7 +283,7 @@ inline void rework_matrix_reserve_and_energy_overflow(){
     // Exhaust a reserve with a sub-half-HP remainder without rounding capacity.
     shield->reserve=100;damage=150;{rework_combat_v5::DamageScope scope(target,attacker,35,1,damage);CHECK(damage==0);target->defensive_matrix_dmg=128;}CHECK(!shield->reserve&&target->defensive_matrix_dmg==initial-50);
     target->acid_spore_count=3;shield->reserve=1000;damage=256;{rework_combat_v5::DamageScope scope(target,attacker,35,1,damage);CHECK(!target->acid_spore_count);CHECK(damage==0);}CHECK(target->acid_spore_count==3&&shield->reserve==0&&target->defensive_matrix_dmg==initial-74);
-    CHECK(rework_combat_v5::max_energy_hook(vessel,max200)==65535);auto s=rework_combat_v5::state(vessel);vessel->energy=200*256;rework_combat_v5::add_energy(vessel,*s,100*256);CHECK(U32(vessel->energy)+s->energy_reserve==300*256);
+    CHECK(rework_combat_v5::max_energy_hook(vessel,max200)==255*256);auto s=rework_combat_v5::state(vessel);vessel->energy=200*256;rework_combat_v5::add_energy(vessel,*s,100*256);CHECK(U32(vessel->energy)+s->energy_reserve==300*256);
     vessel->energy=std::uint16_t(vessel->energy-75*256);rework_combat_v5::refill_energy(vessel,*s);CHECK(U32(vessel->energy)+s->energy_reserve==225*256&&s->energy_reserve==0);
     vessel->energy=1000;s->energy_seen=true;s->last_energy=992;pulse(101);CHECK(vessel->energy==1012);
     vessel->energy=0;pulse(102);CHECK(!vessel->energy&&!s->energy_reserve);
@@ -457,8 +457,8 @@ inline void rework_lethal_plague_chain_irradiate_and_brood_count(){
 inline void rework_storm_multiple_centers_and_consume_real_cap(){
     using namespace rework_fixture;begin({144});auto caster=unit(67,1,100,100),target=unit(37,6,130,100);U32 hits=0;
     for(U32 n=0;n<5;n++)for(int x:{120,150}){auto b=bullet(caster,target,84);b->flingy.position={std::int16_t(x),100};{rework_combat_v5::MissileScope scope(b);if(!target->is_under_storm){++hits;target->is_under_storm=1;}}}CHECK(hits==8);finish();
-    begin({76,79});auto defiler=unit(46,1,100,100),victim=unit(37,1,120,100);defiler->energy=250*256;defiler->order=145;multi_fixture::target(defiler,victim);CHECK(rework_combat_v5::max_energy_hook(defiler,max200)==65535);
-    auto consume=bullet(defiler,victim,61);{rework_combat_v5::MissileScope scope(consume);kill(victim);defiler->energy=65535;defiler->order=3;}auto s=rework_combat_v5::state(defiler);CHECK(U32(defiler->energy)+s->energy_reserve==300*256);const U32 total=U32(defiler->energy)+s->energy_reserve;defiler->energy-=100;pulse(101);CHECK(U32(defiler->energy)+s->energy_reserve==total-100&&defiler->energy==65535);finish();
+    begin({76,79});auto defiler=unit(46,1,100,100),victim=unit(37,1,120,100);defiler->energy=250*256;defiler->order=145;multi_fixture::target(defiler,victim);CHECK(rework_combat_v5::max_energy_hook(defiler,max200)==255*256);
+    auto consume=bullet(defiler,victim,61);{rework_combat_v5::MissileScope scope(consume);kill(victim);defiler->energy=255*256;defiler->order=3;}auto s=rework_combat_v5::state(defiler);CHECK(U32(defiler->energy)+s->energy_reserve==300*256);const U32 total=U32(defiler->energy)+s->energy_reserve;defiler->energy-=100;pulse(101);CHECK(U32(defiler->energy)+s->energy_reserve==total-100&&defiler->energy==255*256);finish();
     for(U32 type:{46u,52u}){
         begin({79});defiler=unit(type,1,100,100);victim=unit(37,1,120,100);defiler->energy=0;consume=bullet(defiler,victim,61);
         {rework_combat_v5::MissileScope scope(consume);kill(victim);defiler->energy=50*256;}

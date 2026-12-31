@@ -51,6 +51,10 @@ def apply(chk,mission,difficulty):
         original_units_preserved=True,registered_as_wave=False,live_gameplay_verified=False)
     if mission['no_production']:
         result['skipped_reason']='fixed_army_or_infiltration'
+    elif mission['mission_id']==602:
+        # The player must rescue the first workers. Correcting the enemy
+        # slot must not fortify every UED base during this opening.
+        result['skipped_reason']='scripted_worker_rescue'
     else:
         placement=mission_balance.Placement(chk);grid=mining.load_buildable_grid(chk)
         friendly=[p for p in original if p[3]<8 and p[3] not in hostile and p[2]!=214]

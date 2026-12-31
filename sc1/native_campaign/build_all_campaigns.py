@@ -478,19 +478,41 @@ def connected_cells(clear,target):
    if 0<yy<h-1 and 0<xx<w-1 and clear[yy][xx] and not seen[yy][xx]:seen[yy][xx]=1;q.append((xx,yy))
  return seen,[start[0]*8+4,start[1]*8+4]
 
-def strengthen(chk,row):
- records=units(chk);info=list(map(unit_info,records));own=chk.getsection('OWNR');force=chk.getsection('FORC');owner=row['owner'];friendly={owner}|{i for i,v in enumerate(own) if v==3}
- # An owner that is ever explicitly allied to the human is not a reinforcement
- # source: source scripts may change allegiance as part of the original mission.
- allied=set()
+def reinforcement_friendly(chk,owner):
+ # CHK action 57 stores Enemy=0, Ally=1, Allied Victory=2 in its unit field.
+ # Exclude scripted allies on the player's side even if a later event changes
+ # sides. The live selector also requires hostility in the other direction.
+ own=chk.getsection('OWNR');force=chk.getsection('FORC')
+ friendly={owner}|{i for i,v in enumerate(own) if v==3}
  for t in triggers(chk):
   for _,a in actions(t):
-   if a[26]==57 and struct.unpack_from('<H',a,24)[0] in (0,2) and trigger_has_player(chk,t,owner):allied|=players_for(chk,struct.unpack_from('<I',a,16)[0],owner)
- friendly|=allied
+   if a[26]!=57:continue
+   target=struct.unpack_from('<I',a,16)[0]
+   if struct.unpack_from('<H',a,24)[0] not in (1,2):
+    # Scripted neutral actors remain protected from nearby extra spawns,
+    # even when the original explicitly sets them to Enemy (EXP Terran 6).
+    if trigger_has_player(chk,t,owner):
+     friendly.update(i for i in players_for(chk,target,owner) if i<8 and own[i]==7)
+    continue
+   if trigger_has_player(chk,t,owner):
+    # Only live computer slots can supply additional troops. Neutral
+    # cutscene actors have their own scripted positions and exclusions.
+    friendly.update(i for i in players_for(chk,target,owner) if i<8 and own[i]==5)
+   # Exclude computers that always ally the human, not transient ceasefires
+   # (e.g. a switch-controlled scene in the middle of a hostile mission).
+   if all(c[15]==22 for _,c in conditions(t)):
+    for actor,v in enumerate(own[:8]):
+     if v==5 and trigger_has_player(chk,t,actor) and owner in players_for(chk,target,actor):friendly.add(actor)
  if force[16+force[owner]]&1:friendly|={i for i in range(8) if force[i]==force[owner]}
+ return friendly
+
+def strengthen(chk,row):
+ records=units(chk);info=list(map(unit_info,records));own=chk.getsection('OWNR');owner=row['owner']
+ friendly=reinforcement_friendly(chk,owner)
  hostile={i for i,v in enumerate(own[:8]) if v==5 and i not in friendly}
  from sc1.native_campaign import scripted_openings
- hostile-=scripted_openings.excluded_factions(row)
+ scripted=scripted_openings.excluded_factions(row)
+ hostile-=scripted
  human=[r for r in info if r[3]==owner and r[2]!=214]
  bases=[r for r in human if r[2] in (106,131,132,133,154)]
  mobile=[r for r in human if r[2]<106]
@@ -508,7 +530,9 @@ def strengthen(chk,row):
  assert candidates,('No player target',row['mission_id'])
  target=min(candidates,key=lambda r:(r[0]-(start or r)[0])**2+(r[1]-(start or r)[1])**2)[:2]
  clear,terrain=load_terrain(chk);connected,target=connected_cells(clear,target);w,h=len(clear[0])*8,len(clear)*8
- protected=[(x,y) for x,y,u,p in info if p in friendly and u!=214]+[tuple(target)]
+ # Scripted factions such as the four held Dark Templars in 402 already
+ # have their own protected staging areas. Preserve those reviewed bounds.
+ protected=[(x,y) for x,y,u,p in info if p in friendly-scripted and u!=214]+[tuple(target)]
  occupied=[(x,y,80 if 106<=u<176 else 40) for x,y,u,p in info if u!=214]
  def safe(x,y,ground=True,extra=()):
   if not scripted_openings.additional_spawn_allowed(row,x,y):return False
@@ -520,15 +544,25 @@ def strengthen(chk,row):
   return True
  next_serial=max(struct.unpack_from('<I',r)[0] for r in records)+1
  added=[];static=[]
- enemy_ground=[(i,r,unit_info(r)) for i,r in enumerate(records) if unit_info(r)[3] in hostile and unit_info(r)[2] in GROUND_COMBAT]
+ # Sample before removing scripted allies. Otherwise dropping a single ally
+ # flips every following odd/even choice and moves unrelated garrisons.
+ sample={i for i,v in enumerate(own[:8]) if v==5}-scripted
+ force=chk.getsection('FORC')
+ if force[16+force[owner]]&1:sample-={i for i in sample if force[i]==force[owner]}
+ if row['mission_id']==407:sample=hostile  # P4 switches sides during the mission.
+ enemy_ground=[(i,r,unit_info(r)) for i,r in enumerate(records) if unit_info(r)[3] in sample and unit_info(r)[2] in GROUND_COMBAT]
  # Uraj starts with a fixed landing army and no economy. Additional stationary
  # armies are also recruited by original AI and prevent the first expansion.
  # Vile Disruption's enemies include invincible actors, released/moved only
  # by exact original locations. Copies can remain invincible outside them
  # and keep the final Bring Men == 0 condition false forever.
  cap=0 if row['mission_id'] in (404,601) else 24 if row['no_production'] else 80
+ # EXPZerg02 opens with a scripted rescue. Keep its four-unit budget when
+ # replacing the incorrect friendly copies with actual hostile troops.
+ if row['mission_id']==602:cap=4
  for index,source,(sx,sy,unit,p) in enemy_ground[::2]:
   if len(added)>=cap:break
+  if p not in hostile:continue
   choices=[]
   for y in range(max(28,sy-128)//16*16+4,min(h-24,sy+129),16):
    for x in range(max(28,sx-128)//16*16+4,min(w-24,sx+129),16):

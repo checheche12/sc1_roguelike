@@ -174,7 +174,10 @@ class GrowthMapProtocolTests(unittest.TestCase):
 
     def test_real_manager_choices_apply_and_complete_once_with_pending_next_map_rewards(self):
         with tempfile.TemporaryDirectory() as folder:
-            store=CampaignStore(Path(folder)/'campaign.sqlite3',new_profile='original')
+            # The archived single-map EUD hook supports only its original
+            # 17 talent bits and three curse bytes. Use its own frozen input.
+            catalog=Path(__file__).resolve().parents[1]/'campaign/build/terran01/runtime_talents.json'
+            store=CampaignStore(Path(folder)/'campaign.sqlite3',new_profile='original',runtime_catalog_path=catalog)
             r=GrowthRuntime();d=Dispatcher(r.memory,BASE,store)
             d.poll();r.tick();self.assertEqual(d.poll()['status'],'waiting_for_choices')
             for _ in range(5):
@@ -185,7 +188,7 @@ class GrowthMapProtocolTests(unittest.TestCase):
             before=deepcopy((r.dat_units,r.dat_weapons,r.living_units))
             r.switch=True;r.tick();self.assertEqual(d.poll()['status'],'committed');r.tick()
             self.assertEqual((r.dat_units,r.dat_weapons,r.living_units),before)
-            reopened=CampaignStore(Path(folder)/'campaign.sqlite3')
+            reopened=CampaignStore(Path(folder)/'campaign.sqlite3',runtime_catalog_path=catalog)
             self.assertEqual(reopened.status()['completed_mask'],1)
             next_status=reopened.growth_status(101)
             self.assertEqual(next_status['upcoming'],{'talent':2,'curse':2})

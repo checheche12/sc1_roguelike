@@ -152,7 +152,8 @@ def decorate(catalog):
      after='스커지의 자폭 공격력이 중첩당 +30 증가합니다. 최대 4회로 총 +120.'
      item['effect'].update(qa_revision=2026110301,attack_per_rank=30)
      item['effect']['unit_growth']['description']=after
-    elif ordinal==97:after='러커가 공중 적에게도 원래 공격의 100% 피해로 가시를 쏩니다.'
+    elif ordinal==97:after='잠복한 러커가 사거리 안의 공중 적에게도 원래 공격의 100% 피해로 가시를 쏩니다. 지상 공격과 공격 간격을 공유하며, 공중을 겨냥한 가시는 공중 적만 관통합니다.'
+    elif ordinal==104:after='퀸·마이트리아크: 스폰 브루들링 에너지 소모 100. 주 대상과 그 주위 4타일 안의 시전 가능한 적 최대 3기를 함께 공격합니다. 대상당 브루들링 6기, 총 최대 24기를 생성하며 브루들링의 최대 체력·공격력은 2배가 됩니다.'
     elif ordinal==101:
      after='러커·가디언·디바우러의 변태가 끝나면 5타일 안 아군 저그 병력의 체력을 전부 회복합니다.'
      item['effect'].update(qa_revision=2026102696,morph_heal_full_health=True,morph_heal_radius_pixels=160)
@@ -167,9 +168,19 @@ def decorate(catalog):
     item['description_revision']=REVISION
    if after!=before:
     item['description']=after;item['description_revision']=REVISION
+   if kind=='talents':
+    # Preserve the subjects that were recorded before these cards retired.
+    if ordinal in (60,75,85,164,210,211,283):
+     item['effect_subject']=effect_subject(item)
+     item['description_revision']=2026102492 if ordinal==75 else REVISION
+    if ordinal in (97,103):
+     item['description']=item['description'].removeprefix(item['effect_subject']+': ')
+    if ordinal in (97,104,186):
+     item['description_revision']={97:2026102265,104:2026102264,186:2026102260}[ordinal]
  for item in catalog['talents']:
   if item.get('rework_revision')==5 and item.get('effect_ordinal') in QA61_DESCRIPTIONS:
    item['description']=QA61_DESCRIPTIONS[item['effect_ordinal']]
    item['description_revision']=QA61_DESCRIPTION_REVISION
+   if item['effect_ordinal']==322:item.pop('effect_subject',None)
  catalog['effect_description_revision']=QA61_DESCRIPTION_REVISION
  return catalog

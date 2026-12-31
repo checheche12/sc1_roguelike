@@ -3,7 +3,7 @@ import json
 import struct
 import unittest
 from pathlib import Path
-from sc1.native_campaign import base_defenses as defense,build_all_campaigns as maps
+from sc1.native_campaign import base_defenses as defense,build_all_campaigns as maps,ladder_resource_banks
 from sc1.campaign.missions import load_missions
 
 class BaseDefenseTests(unittest.TestCase):
@@ -34,13 +34,17 @@ class BaseDefenseTests(unittest.TestCase):
         missions={r['mission_id']:r for r in load_missions()};posts=[];changed=0
         for row in receipt['maps']:
             report=row['base_defenses'];chk=maps.CHK(Path(row['output']).read_bytes())
+            final=list(map(maps.unit_info,maps.units(chk)))
+            ladder_resource_banks.undo(chk,row['ladder_resource_banks'])
             after=chk.save();prefix=chk.getsection('UNIT')[:report['base_unit_count']*36]
             defense.undo(chk,report);self.assertEqual(chk.getsection('UNIT'),prefix)
             if missions[row['mission_id']]['no_production']:self.assertEqual(report['added'],[])
-            for added in report['added']:
+            for offset,added in enumerate(report['added']):
                 self.assertIn(added['owner'],row['difficulty']['hostile_owners'])
                 self.assertNotEqual(added['owner'],row['owner'])
-                if added['role']=='defender':posts.append('{'+','.join(map(str,(row['mission_id'],added['unit'],added['owner'],*added['position'])))+'},')
+                x,y,kind,owner=final[report['base_unit_count']+offset]
+                self.assertEqual((kind,owner),(added['unit'],added['owner']))
+                if added['role']=='defender':posts.append('{'+','.join(map(str,(row['mission_id'],kind,owner,x,y)))+'},')
             serials=[struct.unpack_from('<I',r)[0] for r in maps.units(maps.CHK(after))]
             extra=serials[report['base_unit_count']:]
             self.assertEqual(len(extra),len(set(extra)));self.assertFalse(set(extra)&set(serials[:report['base_unit_count']]))

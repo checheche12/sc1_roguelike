@@ -26,7 +26,21 @@ class RealSealedPackageTests(unittest.TestCase):
     def test_installer_accepts_actual_sealed_package_file_contract(self):
         """Read real production assets, independently of fake fixture constants."""
         from sc1.native_campaign.package_native_plugin import REQUIRED_DAT_NAMES
-        path = app.WORKSPACE / "sc1/native_campaign/builds/all_campaigns_20261015_044207_441138_de686d254eb3/manifest.json"
+        # Old development builds may have their map copies pruned. Verify the
+        # actual sealed package selected by the local launcher, including pins.
+        root = app.WORKSPACE / "sc1"
+        pointer = json.loads((root / "manager_release.json").read_text(encoding="utf8"))
+        release = (root / pointer["directory"]).resolve()
+        self.assertTrue(release.is_relative_to((root / "dist").resolve()))
+        description = (release / "distribution.json").read_bytes()
+        self.assertEqual(app._sha(description), pointer["distribution_sha256"])
+        files = {item["path"]: item["sha256"] for item in json.loads(description)["files"]}
+        native = release / "sc1/native_campaign"
+        current = (native / "current_build.json").read_bytes()
+        self.assertEqual(app._sha(current), files["sc1/native_campaign/current_build.json"])
+        path = (native / json.loads(current)["manifest"]).resolve()
+        self.assertTrue(path.is_relative_to(native))
+        self.assertEqual(app._sha(path.read_bytes()), files[path.relative_to(release).as_posix()])
         manifest = json.loads(path.read_text(encoding="utf8"))
         self.assertEqual(manifest["mode"], "native_all_campaigns")
         self.assertEqual(manifest["scenario_count"], 63)

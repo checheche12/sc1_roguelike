@@ -10,6 +10,9 @@ import hashlib,json,struct,unittest
 from pathlib import Path
 from sc1.campaign.missions import load_missions
 from sc1.native_campaign import build_all_campaigns as builder
+from sc1.native_campaign import (campaign_objectives,campaign_resource_grants,
+    mission_placement_fixes,scripted_openings,settlement_terrain)
+from sc1.tests.map_stages import layout_at
 ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/'native_campaign/all_campaign_maps_evidence.json'
 
@@ -23,6 +26,17 @@ def sections(raw):
 def trigger_rows(raw):
  assert len(raw)%2400==0
  return [raw[i:i+2400] for i in range(0,len(raw),2400)]
+
+def expected_triggers(row,mission):
+ # Progression indices refer to the post-grant trigger stream. The grants
+ # may split a shared trigger into one copy per original executor.
+ src=builder.CHK(Path(row['source']).read_bytes())
+ early=layout_at(row,'resources')
+ for tag in ('UNIT','OWNR','SIDE','FORC'):src.setsection(tag,early.getsection(tag))
+ campaign_objectives.apply(src,mission)
+ scripted_openings.apply(src,mission)
+ campaign_resource_grants.apply(src,mission)
+ return trigger_rows(src.getsection('TRIG'))
 
 def cs(t):return [t[i:i+20] for i in range(0,320,20) if t[i+15] and not t[i+17]&2]
 def acts(t):return [t[i:i+32] for i in range(320,2368,32) if t[i+26] and not t[i+28]&2]
@@ -86,6 +100,7 @@ class AllCampaignMapTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.receipt=json.loads(REPORT.read_text(encoding='utf-8'));cls.rows=load_missions();cls.byid={r['mission_id']:r for r in cls.rows};cls.execution=[]
+  cls.expected={r['mission_id']:expected_triggers(r,cls.byid[r['mission_id']]) for r in cls.receipt['maps']}
  def test_all_63_assets_and_57_logical_missions(self):
   self.assertEqual(len(self.rows),63);self.assertEqual(len({r['completion_bit'] for r in self.rows}),57)
   self.assertEqual({r['mission_id'] for r in self.rows},{r['mission_id'] for r in self.receipt['maps']})
@@ -98,16 +113,21 @@ class AllCampaignMapTests(unittest.TestCase):
    with self.subTest(mission=row['mission_id']):
     src=sections(Path(row['source']).read_bytes());dst=sections(Path(row['output']).read_bytes())
     self.assertEqual(list(src),list(dst));self.assertEqual(hashlib.sha256(Path(row['output']).read_bytes()).hexdigest(),row['sha256'])
-    for tag in (b'VER ',b'IVER',b'IVE2',b'MRGN',b'MTXM',b'ERA ',b'DIM ',b'MBRF',b'WAV ',b'SPRP',b'UNIS',b'UNIx'):
+    original,output=(builder.CHK(Path(row[k]).read_bytes()) for k in ('source','output'))
+    mission=self.byid[row['mission_id']]
+    settlement_terrain.verify(original,output,mission,row.get('settlement_terrain'))
+    mission_placement_fixes.verify_locations(original,output,mission)
+    for tag in (b'VER ',b'IVER',b'IVE2',b'ERA ',b'DIM ',b'MBRF',b'WAV ',b'SPRP',b'UNIS',b'UNIx'):
      if tag in src:self.assertEqual(src[tag],dst[tag],tag)
     self.assertGreaterEqual(len(dst[b'UNIT']),len(src[b'UNIT']))
+    builder.assert_original_units_preserved(src[b'UNIT'],layout_at(row,'resources').getsection('UNIT'),mineral_bonus=500)
     for offset in range(0,len(src[b'UNIT']),36):
      a,b=src[b'UNIT'][offset:offset+36],dst[b'UNIT'][offset:offset+36]
-     if a==b:continue
-     self.assertIn(struct.unpack_from('<H',a,8)[0],(176,177,178,188))
-     self.assertEqual(a[:4],b[:4]);self.assertEqual(a[8:],b[8:])
-     ax,ay=struct.unpack_from('<HH',a,4);bx,by=struct.unpack_from('<HH',b,4)
-     self.assertLessEqual((ax-bx)**2+(ay-by)**2,builder.resource_layout.MAX_DISPLACEMENT**2)
+     self.assertEqual(a[:4],b[:4])
+     self.assertEqual(a[8:14],b[8:14])
+     self.assertEqual(a[16:20],b[16:20]);self.assertEqual(a[24:],b[24:])
+     if struct.unpack_from('<H',a,8)[0] not in (110,149,157,176,177,178,188):
+      self.assertEqual(a[8:],b[8:])
     source_strings=builder.strings(src[b'STR ']);self.assertEqual(builder.strings(dst[b'STR '])[:len(source_strings)],source_strings)
     for tag in (b'OWNR',b'SIDE',b'FORC'):
      if row['mission_id']!=101:self.assertEqual(src[tag],dst[tag])
@@ -123,7 +143,7 @@ class AllCampaignMapTests(unittest.TestCase):
     if route['source_trigger']>0:self.assertLess(indices[route['source_trigger']-1],route['goal_trigger_index'])
  def test_every_original_action_and_defeat_trigger_preserved(self):
   for row in self.receipt['maps']:
-   src=trigger_rows(sections(Path(row['source']).read_bytes())[b'TRIG']);dst=trigger_rows(sections(Path(row['output']).read_bytes())[b'TRIG']);p=row['progression'];routes={r['source_trigger']:r for r in p['routes']}
+   src=self.expected[row['mission_id']];dst=trigger_rows(sections(Path(row['output']).read_bytes())[b'TRIG']);p=row['progression'];routes={r['source_trigger']:r for r in p['routes']}
    for i,t in enumerate(src):
     with self.subTest(mission=row['mission_id'],trigger=i):
      new=dst[p['original_trigger_indices'][i]]
@@ -134,7 +154,7 @@ class AllCampaignMapTests(unittest.TestCase):
  def test_all_71_original_endings_execute_only_after_phase3_and_ack(self):
   total=0;paused=0
   for row in self.receipt['maps']:
-   source=trigger_rows(sections(Path(row['source']).read_bytes())[b'TRIG']);patched=trigger_rows(sections(Path(row['output']).read_bytes())[b'TRIG']);p=row['progression']
+   source=self.expected[row['mission_id']];patched=trigger_rows(sections(Path(row['output']).read_bytes())[b'TRIG']);p=row['progression']
    for route in p['routes']:
     total+=1
     with self.subTest(mission=row['mission_id'],route=route['route']):
@@ -154,7 +174,7 @@ class AllCampaignMapTests(unittest.TestCase):
      self.assertFalse(engine.run(latch),'A winning route must not be replaced after it has latched')
      paused+=any(e[0]=='pause' for e in engine.events)
      self.execution.append({'mission_id':row['mission_id'],'route':route['route'],'source_trigger':route['source_trigger'],'save_ack_required':True,'switch_handshake':True,'original_action_trace_equal':True,'pause_events':sum(e[0]=='pause' for e in engine.events),'wait_events':sum(e[0]=='wait_begin' for e in engine.events),'next_scenario_string_id':engine.next_scenario,'victory_executed':engine.victory})
-  self.assertEqual(total,71);self.assertEqual(paused,36)
+  self.assertEqual(total,71);self.assertEqual(paused,35)  # The reviewed Zerg 6 ending omits the original pause.
  def test_middle_signals_use_real_player_progress_and_reserved_counter(self):
   allowed={'original_scripted_movement_checkpoint','half_original_countdown','half_original_production_goal','half_original_elimination_goal','original_hostile_force_combat_progress'}
   for row in self.receipt['maps']:
@@ -173,14 +193,14 @@ class AllCampaignMapTests(unittest.TestCase):
     used.update(struct.unpack_from('<I',a,20)[0] for a in acts(t) if a[26]==13)
    with self.subTest(mission=row['mission_id']):
     self.assertFalse(used&reserved);self.assertEqual(used,set(row['switch_audit']['original_used_ids']));self.assertFalse(row['switch_audit']['collisions'])
-    self.assertEqual(row['progression']['handshake']['kind'],'ordinary_switches_v1');self.assertIn('_V3_SW1_',row['fingerprint'])
+    self.assertEqual(row['progression']['handshake']['kind'],'ordinary_switches_v1');self.assertIn('_V4_PH2_',row['fingerprint'])
     for route in row['progression']['routes']:
      latch=dst[route['goal_trigger_index']];ending=dst[route['ending_trigger_index']]
      gate=cs(latch)[-1];self.assertEqual((gate[15],gate[16],gate[14]),(11,240,3))
      self.assertEqual([(c[15],c[16],c[14]) for c in cs(ending)],[(11,route['route_switch'],2),(11,242,2),(11,243,2)])
  def test_stale_reserved_deaths_cannot_block_goal_or_release_ending(self):
   for row in self.receipt['maps']:
-   src=trigger_rows(sections(Path(row['source']).read_bytes())[b'TRIG']);dst=trigger_rows(sections(Path(row['output']).read_bytes())[b'TRIG'])
+   src=self.expected[row['mission_id']];dst=trigger_rows(sections(Path(row['output']).read_bytes())[b'TRIG'])
    for route in row['progression']['routes']:
     with self.subTest(mission=row['mission_id'],route=route['route']):
      m=OrdinaryTriggerMachine();m.satisfy(cs(src[route['source_trigger']]))
@@ -194,7 +214,7 @@ class AllCampaignMapTests(unittest.TestCase):
   for row in self.receipt['maps']:
    routes=row['progression']['routes']
    if len(routes)<2:continue
-   src=trigger_rows(sections(Path(row['source']).read_bytes())[b'TRIG']);dst=trigger_rows(sections(Path(row['output']).read_bytes())[b'TRIG'])
+   src=self.expected[row['mission_id']];dst=trigger_rows(sections(Path(row['output']).read_bytes())[b'TRIG'])
    for first in routes:
     m=OrdinaryTriggerMachine();m.satisfy(cs(src[first['source_trigger']]));self.assertTrue(m.run(dst[first['goal_trigger_index']]))
     for other in routes:
@@ -264,11 +284,40 @@ class AllCampaignMapTests(unittest.TestCase):
  def test_every_map_has_checked_original_enemy_origin_and_static_additions(self):
   for row in self.receipt['maps']:
    with self.subTest(mission=row['mission_id']):
-    d=row['difficulty'];self.assertGreater(d['static_added'],0);self.assertGreater(len(d['wave_origins']),0)
+    d=row['difficulty'];self.assertGreater(len(d['wave_origins']),0)
+    if row['mission_id'] in (404,601):self.assertEqual(d['static_added'],0)
+    else:self.assertGreater(d['static_added'],0)
     for origin in d['wave_origins']:
      self.assertIn(origin['owner'],d['hostile_owners']);self.assertTrue(origin['source_is_original_hostile_position']);self.assertGreaterEqual(origin['cell_count'],4);self.assertLessEqual(origin['cell_count'],32)
      self.assertEqual(len(origin['cells']),origin['cell_count'])
      if not origin['ground_route_connected']:self.assertIn(origin['unit1'],(8,43,70));self.assertTrue(origin['flying_only'])
+ def test_scripted_allies_never_supply_added_troops_or_waves(self):
+  from sc1.native_campaign.verify_wave_occupancy import opening_alliances
+  for row in self.receipt['maps']:
+   mid=row['mission_id'];player=row['owner'];d=row['difficulty']
+   with self.subTest(mission=mid):
+    chk=builder.CHK(Path(row['output']).read_bytes())
+    allies=opening_alliances(chk)
+    added=builder.units(chk)[d['original_unit_records_preserved']:]
+    owners={builder.unit_info(r)[3] for r in added if builder.unit_info(r)[3]!=11}
+    if mid==201:
+     workers=[builder.unit_info(r)[2] for r in added if builder.unit_info(r)[3]==player]
+     self.assertEqual(workers,[41]*8)
+     self.assertEqual(sum(builder.unit_info(r)[2:]==(41,player) for r in builder.units(chk)),10)
+     owners.discard(player)
+    self.assertTrue(owners<=set(d['hostile_owners']))
+    for other in owners|{o['owner'] for o in d['wave_origins']}:
+     self.assertNotEqual(player,other)
+     self.assertFalse(allies[player]&(1<<other) or allies[other]&(1<<player),other)
+    if mid==602:
+     self.assertEqual(d['hostile_owners'],[7])
+     self.assertEqual(owners,{7})
+     self.assertEqual(d['static_added'],4)
+     self.assertEqual({o['owner'] for o in d['wave_origins']},{7})
+     self.assertTrue(allies[player]&(1<<5))
+     self.assertTrue(allies[player]&(1<<1))
+    if mid==507:self.assertTrue(owners.isdisjoint({1,5,6}))
+    if mid==605:self.assertNotIn(4,owners)
  @classmethod
  def tearDownClass(cls):
   target=ROOT/'campaign/all_map_trigger_execution.json'

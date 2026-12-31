@@ -141,6 +141,7 @@ struct State {
     U32 milestone_barracks = std::numeric_limits<U32>::max();
     U32 milestone_flags = std::numeric_limits<U32>::max();
     std::array<U32,3> objective_counts{{0xffffffffu,0xffffffffu,0xffffffffu}};
+    U32 wasteland_hints=0;
     U8 wave_stacks = 0;
     ChoiceOffer offer{};
     const char* apply_failure = nullptr; // Static diagnostic text; no user record/nonce.
@@ -1302,7 +1303,24 @@ void original_objectives_status(bw::Game* game,bool ready) noexcept {
     }
     // One compact reminder when the stock objective changes or choices finish.
     // No guessed draw hook, fixed-address HUD write, or repeated objective spam.
-    if (!g.mission || g.mission->mission_id!=101 || !ready || g.offer_active || objectives==g.shown_objectives) return;
+    if (!g.mission || g.mission->mission_id!=101 || !ready || g.offer_active || g.dialog.open() || counter(kGoalCounter)) return;
+    // The stock Marine leaderboard does not indicate whether the Barracks
+    // finished or the neutral Raynor has actually joined the player's army.
+    const auto& counts=g.objective_counts;
+    if(counts[0]>=10 && counts[0]!=std::numeric_limits<U32>::max()){
+        const U32 missing=(!counts[1]?1u:0u)|(!counts[2]?2u:0u);
+        if(missing){
+            if(!(g.wasteland_hints&(1u<<missing))){
+                if(missing==1)message("마린 10기 달성. 배럭스 1개를 완성하세요.");
+                else if(missing==2)message("마린 10기 달성. 지도 중앙의 레이너에게 접근해 아군으로 합류시키세요.");
+                else message("마린 10기 달성. 배럭스 1개를 완성하고 지도 중앙의 레이너를 구출하세요.");
+                g.wasteland_hints|=1u<<missing;
+            }
+            g.shown_objectives=objectives;
+            return;
+        }
+    }
+    if (objectives==g.shown_objectives) return;
     if (objectives==9) message("임무 목표: 배럭스 건설 · 마린 10기 훈련 · 레이너 생존");
     else if (objectives==19 || objectives==21) message("임무 목표: 레이너 찾기 · 배럭스 건설 · 마린 10기 훈련");
     else return;
@@ -1414,6 +1432,7 @@ void abandon_session() noexcept {
     g.applied_phase=g.observed_phase=g.phase_frame=0;
     g.milestone_barracks=g.milestone_flags=std::numeric_limits<U32>::max();
     g.objective_counts.fill(std::numeric_limits<U32>::max());
+    g.wasteland_hints=0;
     g.last_frame=std::numeric_limits<U32>::max();g.logged_state=0;g.waves.reset();
     g.last_objectives=g.last_leaderboard=g.shown_objectives=std::numeric_limits<U32>::max();
     g.spawn_attempts=0;

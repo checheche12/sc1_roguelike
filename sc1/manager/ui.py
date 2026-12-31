@@ -160,10 +160,14 @@ class ManagerWindow:
         self.open_record_button.pack(side="left", padx=6)
         ttk.Button(row, text="새로 고침", command=self.refresh).pack(side="left")
         ttk.Label(state, textvariable=self.growth_hint, wraplength=790).pack(anchor="w", pady=(10, 6))
-        self.growth_button = ttk.Button(state, text="보유 재능·저주 보기", command=self.show_growth)
-        self.growth_button.pack(anchor="w")
-        self.playthrough_button = ttk.Button(state, text="회차 관리 · 다음 회차…", command=self.show_playthrough)
-        self.playthrough_button.pack(anchor="w", pady=(5,0))
+        growth_row = ttk.Frame(state)
+        growth_row.pack(fill="x")
+        self.growth_button = ttk.Button(growth_row, text="보유 재능·저주 보기", command=self.show_growth)
+        self.growth_button.pack(side="left")
+        self.catalog_button = ttk.Button(growth_row, text="전체 재능·저주 도감", command=self.show_catalog)
+        self.catalog_button.pack(side="left", padx=6)
+        self.playthrough_button = ttk.Button(growth_row, text="회차 관리 · 다음 회차…", command=self.show_playthrough)
+        self.playthrough_button.pack(side="left")
         install = ttk.LabelFrame(outer, text="캠페인 패치 · 게임 실행", padding=10)
         install.pack(fill="x", pady=(10, 0))
         path_row = ttk.Frame(install)
@@ -426,6 +430,18 @@ class ManagerWindow:
             self.playthrough_button.configure(state="normal" if state["profile"] == ORIGINAL_PROFILE else "disabled")
         except Exception as exc:
             self.append(f"기록 읽기 실패: {exc}")
+
+    def show_catalog(self):
+        from .catalog_view import CatalogWindow
+        existing = getattr(self, "catalog_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            return
+        try:
+            self.catalog_window = CatalogWindow(self.root)
+        except ValueError as exc:
+            messagebox.showerror("도감을 읽을 수 없음", str(exc), parent=self.root)
 
     def show_growth(self):
         store = self.store

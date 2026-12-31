@@ -17,6 +17,10 @@ def retired(item):
 
 
 def unit_offer_removed(item):
+    # Talent and curse ordinals occupy separate namespaces. In particular
+    # curse 33 is still available when the transport talent 33 is retired.
+    if item.get('kind') == 'curse' or 'byte_index' in item:
+        return False
     effect=item.get('effect',{})
     return (effect.get('unit_manual_removed',False) or effect.get('unit_trait_removed',False)
             or effect.get('transport_speed_offer_removed',False)

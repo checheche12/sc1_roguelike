@@ -304,7 +304,11 @@ inline void retry_dispatch() {
  if(deferred.empty()||timeline.second()==deferred_second)return;
  deferred_second=timeline.second();
  placement::Batch batch;
- if(timeline.second()>deferred_until){log_event("V5 wave placement expired: wave=%u remaining=%u live_half_supply=%u",deferred_wave,U32(deferred.size()),live_supply());reset_dispatch();return;}
+ if(timeline.second()>deferred_until){
+  log_event("V5 wave placement expired: wave=%u remaining=%u live_half_supply=%u",deferred_wave,U32(deferred.size()),live_supply());
+  if(!deferred_created)message("30초 동안 병력을 배치하지 못해 이번 추가 공세가 취소됐습니다.");
+  reset_dispatch();return;
+ }
  const auto saved_wave=g.current_wave_id,saved_spawn=g.wave_spawn_number,saved_ordinal=unit_ordinal;const auto saved_origin=primary;
  g.current_wave_id=deferred_wave;g.wave_spawn_number=unit_ordinal=deferred_created;primary=deferred_origin;
  const auto before=deferred.size();
@@ -314,6 +318,9 @@ inline void retry_dispatch() {
    it=deferred.erase(it);
   }else ++it;
  }
+ // Report only the first successful placement of a fully delayed wave.
+ // Partial waves already appeared and must never be reported as cancelled.
+ if(!deferred_created && unit_ordinal)message("대기하던 추가 공세가 출현했습니다.");
  deferred_created=unit_ordinal;
  if(before!=deferred.size())log_event("V5 wave placement resumed: wave=%u created=%u remaining=%u",deferred_wave,U32(before-deferred.size()),U32(deferred.size()));
  g.current_wave_id=saved_wave;g.wave_spawn_number=saved_spawn;unit_ordinal=saved_ordinal;primary=saved_origin;
@@ -392,6 +399,9 @@ inline void tick(bool ready,bool blocked,bool goal) {
   else if(pending_kind==2)normal_units(policy::wave_amount(18+8*(std::min(3u,rework_curses::count(20))-1),timeline.ordinal));
   else if(pending_kind==3)count_spawn(43,policy::wave_amount(policy::raid_count(rework_curses::count(15),rework_curses::count(16)),timeline.ordinal),15);
   if(unit_ordinal)add_detector(pending_kind==3?policy::Raid:0u);
+  else if(pending_kind==1 && !deferred.empty())message("추가 공세가 대기 중입니다. 최대 30초 동안 배치를 다시 시도합니다.");
+  else if(pending_kind==3)message("이번 일꾼 기습이 취소됐습니다.");
+  else message("이번 추가 공세가 취소됐습니다.");
   log_event("V5 added wave created kind=%u units=%u live_half_supply=%u active_second=%u",pending_kind,unit_ordinal,live_supply(),timeline.second());
  }
  if(pending_kind && timeline.second()>=timeline.departure_at){const auto kind=pending_kind;pending_kind=0;timeline.warning_at=timeline.departure_at=0;if(kind==1)timeline.finished(*current);primary=nullptr;}

@@ -58,7 +58,7 @@ inline void qa12_energy_virtual_cap_and_spending(){
     using namespace qa12_fixture;begin(118,false);auto u=produce(67);complete(u,250);
     const auto previous=g.growth;g.growth=talent(118);
     rework_combat_v5::state(u)->energy_cap=250*256;rework_combat_v5::growth_applied(previous,g.growth);
-    CHECK(total(u)==450*256&&u->energy==65535);rework_energy_ui::publish();CHECK(rework_energy_ui::current(u)==450);
+    CHECK(total(u)==450*256&&u->energy==255*256);rework_energy_ui::publish();CHECK(rework_energy_ui::current(u)==450);
     u->energy-=75*256;rework_fixture::pulse(101);CHECK(total(u)==375*256);rework_energy_ui::publish();CHECK(rework_energy_ui::current(u)==375);end();
 }
 inline void qa12_retired_reposition_cannot_move_old_owned_bits(){

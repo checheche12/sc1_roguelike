@@ -16,8 +16,8 @@ inline void __cdecl native_morph(bw::Unit* tank,U32 id){
  tank->subunit->unit_id=std::uint16_t(id==30?31u:id==25?26u:id==5?6u:24u);tank->subunit->order=22;
 }
 inline void complete(bw::Unit* tank){const U32 next=tank->order==98?(tank->unit_id==23?25u:30u):(tank->unit_id==25?23u:5u);owner_transform_hook(tank,next,native_morph);}
-inline bw::Unit* begin(U32 id=5){
- rework_wave_tests::begin(106);g.create=qa52_fixture::create;g.order=record;multi_target::can_attack=can_attack;
+inline bw::Unit* begin(U32 id=5,U32 mission=106){
+ rework_wave_tests::begin(mission);g.create=qa52_fixture::create;g.order=record;multi_target::can_attack=can_attack;
  commands.clear();denied=nullptr;validations=0;g.current_wave_id=91;
  rework_waves::timeline.home=true;rework_waves::timeline.active_ticks=900*24;
  auto tank=rework_waves::create(id,id==23?39u:32u,150,130);CHECK(tank);tank->flingy.position={1000,1000};turret(tank);

@@ -504,9 +504,24 @@ inline void heal(bw::Unit* u,U32 amount) noexcept {
 inline U32 energy_bonus(bw::Unit* u) noexcept {
     return ((rank(36)&&group(36,u->unit_id))||(rank(76)&&group(76,u->unit_id))||(rank(118)&&group(118,u->unit_id))) ? talent_power::v5(group(36,u->unit_id)?36u:group(76,u->unit_id)?76u:118u,100*256) : 0;
 }
+// SC:R adds 8 in a 16-bit Q8 field before clamping: 65528 + 8 wraps to 0.
+// Leave a full point of headroom. The reserve holds the rest, including
+// fractional energy. Unit traits raise the cap but grant no free energy.
+inline constexpr U32 native_energy_limit=255u*256u;
+inline constexpr U32 regen_step=8u;
+inline U32 maximum_energy_bonus(bw::Unit* u) noexcept {
+    return energy_bonus(u)+unit_trait_value(g.growth,u->unit_id,4)*256u;
+}
+inline bool has_energy_bonus() noexcept {
+    if(rank(36)||rank(76)||rank(118))return true;
+    if(talent_power::enabled)for(const auto& rule:unit_growth::rules)
+        if(rule.kind==2 && rule.energy && rank(rule.ordinal))return true;
+    return false;
+}
 inline U32 __cdecl max_energy_hook(bw::Unit* u,UnitValueFn original) noexcept {
     const U32 base=original(u);if(!g.active||!g.applied||!own(u))return base;
-    try{auto s=state(u);if(s)s->energy_cap=base;return std::min(65535u,base+energy_bonus(u)+unit_trait_value(g.growth,u->unit_id,4)*256);}catch(...){return base;}
+    try{auto s=state(u);if(s)s->energy_cap=base;const auto bonus=maximum_energy_bonus(u);
+        return bonus?std::min(native_energy_limit,base+bonus):base;}catch(...){return base;}
 }
 inline bool bind_valkyrie_volley(const samase::PluginApi*) noexcept;
 inline bool bind_engine(const samase::PluginApi* api) noexcept {
@@ -530,14 +545,16 @@ inline bool bind_engine(const samase::PluginApi* api) noexcept {
 }
 inline U32 energy_total_cap(bw::Unit* u,UnitState& s) noexcept {
     const U32 native=s.energy_cap ? s.energy_cap : ((original_stat({0,22,u->unit_id})&0x40u) ? 250u : 200u)*256;
-    return native+energy_bonus(u)+unit_trait_value(g.growth,u->unit_id,4)*256;
+    return native+maximum_energy_bonus(u);
 }
 inline void add_energy(bw::Unit* u,UnitState& s,U32 amount) noexcept {
-    const U32 cap=energy_total_cap(u,s);const U32 total=std::min(cap,U32(u->energy)+s.energy_reserve+amount);
-    u->energy=std::uint16_t(std::min(65535u,total));s.energy_reserve=total-u->energy;
+    const U32 cap=energy_total_cap(u,s);
+    const U32 total=U32(std::min<std::uint64_t>(cap,std::uint64_t(u->energy)+s.energy_reserve+amount));
+    u->energy=std::uint16_t(std::min(native_energy_limit,total));s.energy_reserve=total-u->energy;
 }
 inline void refill_energy(bw::Unit* u,UnitState& s) noexcept {
-    const U32 amount=std::min(s.energy_reserve,65535u-U32(u->energy));u->energy=std::uint16_t(u->energy+amount);s.energy_reserve-=amount;
+    if(!s.energy_reserve || u->energy>=native_energy_limit)return;
+    const U32 amount=std::min(s.energy_reserve,native_energy_limit-U32(u->energy));u->energy=std::uint16_t(u->energy+amount);s.energy_reserve-=amount;
 }
 inline void grant_reserve_energy(bw::Unit* u,UnitState& s) noexcept {
     if(!s.energy_pending||s.energy_granted||!own(u)||!(u->flags&1u))return;
@@ -940,7 +957,10 @@ inline bool lockdown_committed(bw::Unit* target) {
 inline void launched(U32 w,bw::Unit* source,bw::Bullet* b) {
     if(!b)return;projectiles.erase(b);
     if(!valid_unit(effect_body(source)))return;
-    auto target=b->target.unit;if(!valid_unit(target)&&ordinary_weapon(w))target=source->order_target.unit;Projectile p{identity(effect_body(source)),identity(target),w,emission_percent,now(),!emission_primary&&(emission_secondary || multi_target::secondary()),false,false,b->target.x,b->target.y,air(target) ? 1u : 0u};
+    auto target=b->target.unit;
+    if(!valid_unit(target)&&ordinary_weapon(w))target=source->order_target.unit;
+    if(!valid_unit(target))target=nullptr;
+    Projectile p{identity(effect_body(source)),identity(target),w,emission_percent,now(),!emission_primary&&(emission_secondary || multi_target::secondary()),false,false,b->target.x,b->target.y,air(target) ? 1u : 0u};
     if(talent_power::enabled&&source->player==player_owner()&&!hallucination(source)&&raw_rank(105)&&in(source->unit_id,{43,55})&&original_stat({1,8,w})==7){
         p.legend_bounce=true;p.initial_bounces=7u+(raw_rank(93)?3u:0u);b->bounces_remaining=U8(p.initial_bounces);
     }
@@ -1024,7 +1044,17 @@ inline void launched(U32 w,bw::Unit* source,bw::Bullet* b) {
         }
     }
     if(rank(140)&&in(source->unit_id,{68,76})&&source->order==6)p.percent=p.percent*(talent_power::enabled&&rank(140)&&in(p.source.id,{68,76})?100u:talent_power::v5(rank(140)&&in(p.source.id,{68,76})?140u:58u,60))/100;
-    if(rank(131)&&in(source->unit_id,{66,78})){b->flingy.top_speed=U32(b->flingy.top_speed*talent_power::rate(131,1.5));b->flingy.current_speed=U32(b->flingy.current_speed*talent_power::rate(131,1.5));b->flingy.next_speed=U32(b->flingy.next_speed*talent_power::rate(131,1.5));}
+    if(rank(131)&&in(source->unit_id,{66,78})&&ordinary_weapon(w)){
+        // Phase disruptors start at rest. At normal range they land before
+        // reaching top speed. A k-fold time scale needs k² acceleration.
+        auto& f=b->flingy;
+        const double k=talent_power::rate(131,1.5);
+        const auto scale=[k](std::int32_t v){return std::int32_t(std::clamp(v*k,double(INT32_MIN),double(INT32_MAX)));};
+        f.top_speed=U32(std::min(double(UINT32_MAX),f.top_speed*k));
+        f.acceleration=std::uint16_t(std::min(65535.0,std::round(f.acceleration*k*k)));
+        f.current_speed=scale(f.current_speed);f.next_speed=scale(f.next_speed);
+        f.current_speed_x=scale(f.current_speed_x);f.current_speed_y=scale(f.current_speed_y);
+    }
     if(auto s=state(effect_body(source)))p.token=in(source->unit_id,{60,98})&&w==100?s->corsair_primary_attacks:s->shot_count;
     projectiles[b]=p;
 }
@@ -2178,9 +2208,12 @@ inline void step() {
         if(rank(89)&&(u->flags&0x10u)&&frame-s->last_damage>=72&&frame-s->last_launch>=72&&frame%24==0)heal(u,talent_power::v5(89,std::max(1u,U32(std::uint64_t(effective_max_hp(u))*(talent_power::enabled?3u:1u)/100))));
         // Natural energy regeneration is +8/256 each simulation frame. Add
         // only after that exact native delta, so EMP/Consume/cloak are separate.
-        if(s->energy_grant_frame!=frame&&s->energy_seen&&(u->energy==s->last_energy+8 || (u->energy==65535&&s->last_energy>=65527))){
+        const bool at_limit=u->energy==native_energy_limit && s->last_energy<=native_energy_limit &&
+            s->last_energy>=native_energy_limit-regen_step && maximum_energy_bonus(u);
+        if(s->energy_grant_frame!=frame&&s->energy_seen&&(u->energy==s->last_energy+regen_step || at_limit)){
             U32 extra=0;if(rank(37)&&group(37,u->unit_id))extra=talent_power::v5(37,12);if((rank(77)&&group(77,u->unit_id))||(rank(119)&&group(119,u->unit_id)))extra=talent_power::v5(group(77,u->unit_id)?77u:119u,8);
-            if(u->energy==65535)extra+=8-(65535-std::min(65535u,s->last_energy));if(extra)add_energy(u,*s,extra);
+            if(at_limit)extra+=regen_step-(native_energy_limit-s->last_energy);
+            if(extra)add_energy(u,*s,extra);
         }
         if(rank(35)&&in(u->unit_id,{1,8,16,21,99,100,104})&&(u->flags&0x300u)&&!(u->flags&0x800u)&&s->energy_seen&&u->energy>0){
             const U32 cost=in(u->unit_id,{8,21}) ? 13u:10u;

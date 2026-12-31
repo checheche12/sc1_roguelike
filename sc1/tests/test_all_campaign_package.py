@@ -91,11 +91,15 @@ class AllCampaignPackageTests(unittest.TestCase):
     def test_current_compiled_runtime_and_catalog_match_all_maps(self):
         outputs, plugin, inputs, maps = self.checked_inputs
         self.assertEqual(len(outputs), 63)
-        expected=(400,50) if inputs.get('growth_contract',{}).get('growth_wire_version')==2 else (238,15)
+        contract = inputs.get('growth_contract', {})
+        rework = contract.get('growth_wire_version') == 2
+        # The full catalog also contains retired entries used to load old saves.
+        expected = (562, 50) if rework else (238, 15)
         self.assertEqual((inputs["implemented_talents"],inputs["implemented_curses"]),expected)
-        if expected==(400,50):
+        if rework:
+            self.assertEqual((contract['implemented_talents'], contract['implemented_curses']), expected)
             self.assertEqual(len(inputs['catalog_pins']),3)
-            self.assertEqual(inputs['growth_contract']['manual_rank_slots_used'],12)
+            self.assertEqual(contract['manual_rank_slots_used'], 21)
             self.assertIn('runtime_talents_all.json',inputs['legacy_expanded_catalog'])
         self.assertTrue(inputs["manager_sources"])
         self.assertTrue(all(not Path(row["path"]).is_absolute() for row in inputs["manager_sources"]))

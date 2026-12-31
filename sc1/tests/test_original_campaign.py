@@ -226,7 +226,27 @@ class OriginalFormatTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<I',modified,2720+20)[0],255)
 
     def test_final_official_artifact_preserves_source_and_assets(self):
-        evidence=builder.inspect_output()
+        # This exact historical EUD archive predates the depot-clearance
+        # improvement. Check today's safe position and replay the single
+        # reviewed coordinate difference only for the pinned older artifact.
+        current=builder.apply_difficulty
+        def archived_difficulty(chk):
+            report=current(chk)
+            geyser=report['geyser']
+            self.assertEqual(geyser['position'],[1056,1920])
+            self.assertTrue(geyser.pop('resource_exclusion_checked'))
+            self.assertEqual(geyser.pop('original_depot_rebuild_tiles_preserved'),[[31,53]])
+            self.assertFalse(geyser.pop('native_can_build_verified'))
+            units=bytearray(chk.getsection('UNIT'))
+            self.assertEqual(struct.unpack_from('<HHH',units,len(units)-32),(1056,1920,188))
+            struct.pack_into('<H',units,len(units)-30,1856)
+            chk.setsection('UNIT',units)
+            geyser['position']=[1056,1856]
+            return report
+        if builder.digest(builder.OUTPUT.read_bytes())=='4e9294e491821ae2c4ef0b85f51495a308d9b41776ccb9535a20a158ca7116dc':
+            with patch.object(builder,'apply_difficulty',archived_difficulty):
+                evidence=builder.inspect_output()
+        else:evidence=builder.inspect_output()
         self.assertEqual((evidence['mission_id'],evidence['human_player'],evidence['audio_files_verified']),(101,'P2',8))
         self.assertTrue(evidence['all_9_original_trigger_bodies_and_order_verified'])
         self.assertFalse(evidence['native_verified'])

@@ -92,9 +92,21 @@ class Terran4RepairTests(unittest.TestCase):
         for t in self.objective:engine.run(t)
 
     def test_original_buildings_and_silo_move_actions_preserved(self):
+        from sc1.native_campaign.mission_placement_fixes import BUILDINGS
+        actor_moves={entry['index']:entry for entry in self.report['ladder_resource_banks']['spawn_placement']['moves']
+                     if entry['original_actor']}
         original=b.units(self.source);fixed=b.units(self.fixed)
         for i,unit in enumerate(original):
-            if b.unit_info(unit)[2] not in (110,149,157,176,177,178,188):self.assertEqual(unit,fixed[i])
+            if i in BUILDINGS.get(504,{}):
+                kind,owner,_,position=BUILDINGS[504][i]
+                self.assertEqual(b.unit_info(fixed[i]),(*position,kind,owner))
+                self.assertEqual(unit[:4]+unit[8:],fixed[i][:4]+fixed[i][8:])
+            elif i in actor_moves:
+                move=actor_moves[i]
+                self.assertEqual(b.unit_info(unit),(*move['before'],move['unit'],move['owner']))
+                self.assertEqual(b.unit_info(fixed[i]),(*move['after'],move['unit'],move['owner']))
+                self.assertEqual(unit[:4]+unit[8:],fixed[i][:4]+fixed[i][8:])
+            elif b.unit_info(unit)[2] not in (110,149,157,176,177,178,188):self.assertEqual(unit,fixed[i])
         self.assertEqual(sum(b.unit_info(r)[2]==108 for r in fixed),6)
         self.assertIn(b.triggers(self.source)[8],self.ts)
         self.assertEqual(self.source.getsection('MRGN'),self.fixed.getsection('MRGN'))

@@ -125,6 +125,16 @@ def decorate(catalog):
    repeatable=False,effect=effect,target_units=spec['units'],requirements={'production':False},
    missions=[x['mission_id'] for x in rows if spec['race'] in ('shared',x['race'])],expansion_revision=REVISION)
   item.update(balance_revision=9,pre_balance_description=item['description'],pre_balance_effect=copy.deepcopy(effect))
+  # QA38 source copy and effects are part of the save migration contract.
+  # The generated combat table above uses the upgraded values.
+  if ordinal==176:
+   item['pre_balance_effect']['percent']=25
+   item['source_description']=item['pre_balance_description']=spec['description'].replace('50% 피해','25% 피해')
+   effect['qa_revision']=2026102378
+  elif ordinal==186:
+   item['pre_balance_effect'].update(bonus=0,percent=100,count=2)
+   item['source_description']=item['pre_balance_description']='레이스가 일반 공격 시 명중 지점 4타일 안 같은 공격층의 다른 적 최대 2기도 원래 피해로 공격합니다. 지상·공중 무기는 각각 원래 피해와 공격 횟수를 사용합니다.'
+   effect['qa_revision']=2026102260
   if item['bit_index']<len(catalog['talents']):
    assert catalog['talents'][item['bit_index']]['id']==item['id']
    catalog['talents'][item['bit_index']]=item

@@ -39,7 +39,7 @@ def decorate(catalog):
   if mode==3:text.append(f'같은 적을 연속 공격하면 피해가 타격당 {step}%씩 최대 {limit}% 추가 증가. 표적 변경·3초 중단 시 초기화.')
   if mode==4:text.append(f'직접 공격 후 3초간 받은 일반 공격의 실제 체력 피해 {proc}%를 공격자에게 반사. 초당 최대 {limit}. 반사는 재반사되지 않습니다.')
   if mode==5:text.append(f'받은 일반 공격의 실제 체력·보호막 피해 {proc}%를 최대 {limit}까지 저장해 다음 직접 공격의 주 대상에게 돌려줍니다. 자연 보호막 회복 속도 +1000%(기본의 11배). 공격해야 방출됩니다.')
-  if mode==6:text.append('저글링·브루들링의 공격마다 그 적의 체력 방어력을 0.33씩 끝없이 깎습니다. 0 아래의 누적분은 해당 유닛의 추가 피해가 됩니다. 대상이 죽거나 소유자가 바뀌면 초기화.')
+  if mode==6:text.append('저글링·브루들링의 공격마다 대상의 체력 방어력을 0.33씩 낮춥니다. 방어력이 0 아래로 내려간 누적분은 해당 유닛의 추가 피해가 됩니다.')
   if mode==7:text.append(f'이동 사격 유지. 이동 중 피해 +{proc}% 추가(총400%). 정지 시 총300%.')
   if mode==8:text.append(f'대형 유닛·건물에게 피해 +{proc}% 추가.')
   if mode==9:text.append('최대 체력3배. 공중 적을 추격할 때 받는 일반 공격 피해75% 감소. 과잉 자폭을 피하도록 주변 표적을 분배합니다. 지상 공격은 없습니다.')
@@ -62,7 +62,7 @@ def decorate(catalog):
    item['effect'].update(qa_revision=2026102269,legacy_area_effect_disabled=False,design_role='air_splash',blast_radius_pixels=64,blast_damage_percent=50,blast_target_layer='air',blast_friendly_fire=False,blast_damage_basis='primary_pre_armor_weapon_damage',blast_recursion=False)
  for ordinal in DEMOTIONS:
   item=by[ordinal];item['rarity']='epic';item['previous_rarity']='legendary';item['effect'].pop('rarity_promoted',None)
-  item['effect']['qa_revision']=REVISION
+  item['effect']['qa_revision']=max(REVISION,item['effect'].get('qa_revision',0))
  by[105]['effect'].update(projectile_count=1,projectile_damage_percent=300)
  by[148]['effect'].update(qa_revision=2026102378,additional_targets=0,additional_target_damage_percent=0,focus_shared_by_carrier=True)
  by[136]['description']='캐리어 출격·인터셉터 이동 속도가 2.25배가 됩니다. 체력 증가와 방어력 무시 효과는 없습니다.'
