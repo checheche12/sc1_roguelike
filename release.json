@@ -1,0 +1,14 @@
+{
+  "version": "v1.0.23-qa1",
+  "release_channel": "qa",
+  "prerelease": true,
+  "file": "SC1_Roguelike_1.0.23-qa1.zip",
+  "sha256": "f2b21ec2ebe91038e597727da85e57e98dea58f883b72ae9f322976951f236ca",
+  "bytes": 25120661,
+  "runtime_source_commit": "c62973155c2f799df851262600ef78dbbb7106dd",
+  "native_dll_sha256": "aaac748424ab495aeebf342b563b9aff8c72ed1074f9d8baed7aaf2bb087b9a4",
+  "maps": 63,
+  "personal_database_included": false,
+  "guide_file": "SC1_Roguelike_1.0.23-qa1_guide.html",
+  "guide_sha256": "4dd7c258fa77c8b17efb41609b318f68b9184eadbe691f40ef63500ad5f8466b"
+}

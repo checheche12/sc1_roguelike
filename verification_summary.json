@@ -1,0 +1,38 @@
+{
+  "version": "v1.0.23-qa1",
+  "scope": "에너지, 드라군 위상탄, 선택지 복원, 추가 병력 소속, 도감과 임무 안내",
+  "unchanged_maps": 60,
+  "changed_maps": [
+    507,
+    602,
+    605
+  ],
+  "python_regression_tests": 938,
+  "native_host": {
+    "passed": true,
+    "groups": 604,
+    "checks": 2430282
+  },
+  "native_ui": {
+    "passed": true,
+    "groups": 23,
+    "assertions": 177600
+  },
+  "native_dll_sha256": "aaac748424ab495aeebf342b563b9aff8c72ed1074f9d8baed7aaf2bb087b9a4",
+  "archive_entries_verified": 1273,
+  "relocated_launcher": true,
+  "manager_sources_verified": 62,
+  "native_sources_verified": 216,
+  "personal_database_included": false,
+  "isolated_maps_loaded": 63,
+  "frames_per_isolated_map": 120,
+  "ending_routes_interpreted": 71,
+  "defeat_triggers_compared": 129,
+  "progression_cases": 315,
+  "reconnects": 285,
+  "legacy_temporary_records": 14,
+  "three_effect_combinations": 4410549,
+  "three_effect_snapshots": 5513779,
+  "all_campaigns_played_to_completion": false,
+  "limits": "63개 지도는 격리 환경에서 짧게 실행했습니다. 조합 검사는 저장·복원·수치 적용을 다룹니다. 마지막 공세 안내는 게임 밖에서 검사했습니다. 오리지널 저그 9 장시간 시험 2회 중 1회가 중도 종료됐으며 원인은 미확인입니다."
+}
