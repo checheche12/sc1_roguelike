@@ -1,0 +1,64 @@
+{
+  "version": "v1.0.23",
+  "scope": "에너지, 드라군 위상탄, 선택지 복원, 추가 병력 소속, 도감과 임무 안내",
+  "unchanged_maps": 60,
+  "changed_maps": [
+    507,
+    602,
+    605
+  ],
+  "native_host": {
+    "passed": true,
+    "groups": 604,
+    "checks": 2430282
+  },
+  "native_ui": {
+    "passed": true,
+    "groups": 23,
+    "assertions": 177600
+  },
+  "native_dll_sha256": "aaac748424ab495aeebf342b563b9aff8c72ed1074f9d8baed7aaf2bb087b9a4",
+  "archive_entries_verified": 1273,
+  "relocated_launcher": true,
+  "manager_sources_verified": 62,
+  "native_sources_verified": 216,
+  "personal_database_included": false,
+  "isolated_maps_loaded": 63,
+  "frames_per_isolated_map": 120,
+  "ending_routes_interpreted": 71,
+  "defeat_triggers_compared": 129,
+  "progression_cases": 315,
+  "reconnects": 285,
+  "legacy_temporary_records": 21,
+  "three_effect_combinations": 4410549,
+  "three_effect_snapshots": 5513779,
+  "all_campaigns_played_to_completion": false,
+  "limits": "63개 지도 단기 실행과 전체 회귀·조합 검사는 시험판 기준입니다. 정식판의 지도와 전투 DLL이 시험판과 동일함을 확인했습니다. 임무 종료 경로와 마지막 공세 안내는 게임 밖에서 검사했습니다. 저그 오리지널 9의 장시간 실행 중 종료 제보는 이번 수정 범위에서 제외했습니다.",
+  "maps_compared_with": "v1.0.22",
+  "temporary_record_versions": [
+    "1.0.21",
+    "1.0.22",
+    "1.0.23-qa1"
+  ],
+  "prior_validation_source": "c62973155c2f799df851262600ef78dbbb7106dd",
+  "qa_regression_tests": 938,
+  "stable_targeted_regression_tests": 54,
+  "stable_retested": [
+    "launcher",
+    "manager",
+    "catalog",
+    "temporary upgrade records",
+    "native host",
+    "native UI",
+    "protocols",
+    "distribution hashes"
+  ],
+  "stable_protocols": {
+    "legacy": 23,
+    "phases": 5,
+    "rework_v2_python_native": 84,
+    "checkpoint_v2_python_native": 550
+  },
+  "identical_payload_files_from_qa": 202,
+  "stable_guide_checks": 1436
+}
